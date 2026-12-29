@@ -11,6 +11,7 @@ Usage:
         --dmg-url https://github.com/.../PiGuard-3.4-702-macOS.dmg \\
         --dmg-length 12345678 \\
         --signature "base64sig==" \\
+        --min-os 13.0 \\
         --release-notes-file release_body.txt
 """
 
@@ -73,7 +74,9 @@ def main():
     parser.add_argument("--dmg-url", required=True)
     parser.add_argument("--dmg-length", required=True)
     parser.add_argument("--signature", required=True, help="EdDSA signature from sign_update -p")
-    parser.add_argument("--min-os", default="11.0")
+    # No default: a guessed minimum is how a macOS 13 build got advertised
+    # to macOS 11 (3.8.2). The workflow reads it from the app's Info.plist.
+    parser.add_argument("--min-os", required=True, help="LSMinimumSystemVersion of the released app")
     parser.add_argument("--release-notes-file", required=True, help="Path to file containing Markdown release notes")
     args = parser.parse_args()
 

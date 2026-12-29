@@ -19,6 +19,10 @@ env:
 
 jobs:
   update-appcast:
+    # Pre-releases (betas) stay out of the feed: every installed copy would
+    # otherwise be offered them as an update. A manual run publishes
+    # whatever tag it is given, pre-release or not.
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
     # sign_update is a Mach-O binary; must run on macOS
     runs-on: macos-latest
 
@@ -70,9 +74,17 @@ jobs:
           SHORT_VERSION=$(echo "$DMG_FILE" | sed 's/PiGuard-\([^-]*\)-.*/\1/')
           hdiutil attach "$DMG_FILE" -mountpoint /tmp/dmg-mount -nobrowse -quiet
           BUILD_NUMBER=$(/usr/libexec/PlistBuddy -c "Print CFBundleVersion" /tmp/dmg-mount/PiGuard.app/Contents/Info.plist)
+          # The feed must advertise the app's real minimum, or Sparkle offers
+          # the update to Macs that can't launch it.
+          MIN_OS=$(/usr/libexec/PlistBuddy -c "Print LSMinimumSystemVersion" /tmp/dmg-mount/PiGuard.app/Contents/Info.plist)
           hdiutil detach /tmp/dmg-mount -quiet
+          if [ -z "$MIN_OS" ]; then
+            echo "::error::LSMinimumSystemVersion is missing from the app's Info.plist"
+            exit 1
+          fi
           echo "SHORT_VERSION=$SHORT_VERSION" >> $GITHUB_ENV
           echo "BUILD_NUMBER=$BUILD_NUMBER" >> $GITHUB_ENV
+          echo "MIN_OS=$MIN_OS" >> $GITHUB_ENV
 
       - name: Sign DMG
         env:
@@ -122,6 +134,7 @@ jobs:
             --dmg-url "$DMG_URL" \
             --dmg-length "$DMG_LENGTH" \
             --signature "$SIGNATURE" \
+            --min-os "$MIN_OS" \
             --release-notes-file release_body.txt
 
       - name: Commit and push appcast
