@@ -10,7 +10,7 @@
         <pubDate>Wed, 25 Nov 2026 14:30:10 GMT</pubDate>
         <sparkle:version>724</sparkle:version>
         <sparkle:shortVersionString>3.8.2</sparkle:shortVersionString>
-        <sparkle:minimumSystemVersion>11.0</sparkle:minimumSystemVersion>
+        <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
         <enclosure
             url="https://github.com/foosmith/PiGuard/releases/download/v3.8.2/PiGuard-3.8.2-724-macOS.dmg"
             length="5485908"
