@@ -42,6 +42,7 @@ class MainMenuController: NSObject, NSMenuDelegate, PreferencesDelegate, PiGuard
     private let diagnosisMessagesMenu = NSMenu()
     private let serverUpdatesMenuItem = NSMenuItem()
     private let serverUpdatesMenu = NSMenu()
+    private let blockedServicesMenu = BlockedServicesMenuController()
 
     // MARK: - Internal Views
 
@@ -193,6 +194,7 @@ class MainMenuController: NSObject, NSMenuDelegate, PreferencesDelegate, PiGuard
         setupActivityGraphMenuItem()
         setupDiagnosisMessagesMenuItem()
         setupServerUpdatesMenuItem()
+        setupBlockedServicesMenuItem()
 
         NotificationCenter.default.addObserver(self, selector: #selector(handleDiagnosisMessagesUpdated), name: .piGuardDiagnosisMessagesUpdated, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(handleServerUpdatesUpdated), name: .piGuardServerUpdatesUpdated, object: nil)
@@ -332,6 +334,7 @@ class MainMenuController: NSObject, NSMenuDelegate, PreferencesDelegate, PiGuard
     func menuWillOpen(_ menu: NSMenu) {
         guard menu == mainMenu else { return }
         refreshActivityGraph()
+        blockedServicesMenu.refresh()
 
         guard !isFetchingTopItems else { return }
         isFetchingTopItems = true
@@ -1086,6 +1089,14 @@ class MainMenuController: NSObject, NSMenuDelegate, PreferencesDelegate, PiGuard
         launchWebAdmin(for: identifier)
     }
 
+    // MARK: - Blocked Services
+
+    private func setupBlockedServicesMenuItem() {
+        // Sits with the blocking controls, directly below Disable Blocking.
+        let insertIndex = mainMenu.index(of: disableNetworkMenuItem) + 1
+        mainMenu.insertItem(blockedServicesMenu.menuItem, at: insertIndex)
+    }
+
     // MARK: - Sync Settings Delegate
 
     private func clearSubmenus() {
@@ -1118,6 +1129,7 @@ class MainMenuController: NSObject, NSMenuDelegate, PreferencesDelegate, PiGuard
 
         cachedTopBlocked.removeAll()
         cachedTopClients.removeAll()
+        blockedServicesMenu.reset()
     }
 
     private func updateMenuButtons() {
@@ -1167,6 +1179,10 @@ class MainMenuController: NSObject, NSMenuDelegate, PreferencesDelegate, PiGuard
         syncParentMenuItem.isHidden = !canSync
         syncParentMenuItem.isEnabled = canSync
         syncNowMenuItem.isEnabled = canSync && Preferences.standard.syncEnabled && !isBusy
+
+        blockedServicesMenu.update(apis: networkOverview.piholes.values
+            .filter { $0.online && $0.canBeManaged != false }
+            .compactMap(\.apiAdguard))
     }
 }
 

@@ -553,6 +553,117 @@ final class AdGuardHomeAPI {
         return false
     }
 
+    // MARK: - Blocked Services
+
+    /// One entry in the server's catalog of blockable services.
+    struct BlockedService {
+        let id: String
+        let name: String
+        /// Catalog category ("social_network", "gaming", …). nil on servers
+        /// older than v0.107.68, which predate service groups.
+        let groupID: String?
+    }
+
+    /// The server's global blocked-services setting.
+    struct BlockedServicesConfig {
+        let ids: [String]
+        /// The server's schedule object, kept verbatim. PUT
+        /// /blocked_services/update replaces the ids and the schedule
+        /// together, so every write sends this back unchanged.
+        let schedule: [String: Any]?
+
+        /// True when the schedule pauses service blocking on at least one
+        /// day. Days without a pause are omitted from the server's JSON.
+        var hasPauseSchedule: Bool {
+            guard let schedule else { return false }
+            return ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].contains { day in
+                guard let range = schedule[day] as? [String: Any] else { return false }
+                return (range["end"] as? Double ?? 0) > (range["start"] as? Double ?? 0)
+            }
+        }
+    }
+
+    /// GET /control/blocked_services/all — the full catalog. It only changes
+    /// when the server is upgraded, so callers cache it.
+    func fetchBlockedServicesCatalog() async -> [BlockedService]? {
+        guard let json = await fetchJSONObject(path: "/control/blocked_services/all", timeout: 10),
+              let services = json["blocked_services"] as? [[String: Any]] else { return nil }
+        return services.compactMap { service in
+            guard let id = service["id"] as? String, !id.isEmpty else { return nil }
+            let name = (service["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? id
+            let groupID = (service["group_id"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            return BlockedService(id: id, name: name, groupID: groupID)
+        }
+    }
+
+    /// GET /control/blocked_services/get (AdGuard Home v0.107.37+). nil when
+    /// the request fails, including on older servers that lack the endpoint.
+    func fetchBlockedServicesConfig() async -> BlockedServicesConfig? {
+        guard let json = await fetchJSONObject(path: "/control/blocked_services/get", timeout: 5) else { return nil }
+        // A server with nothing blocked may send `"ids": null`.
+        return BlockedServicesConfig(
+            ids: json["ids"] as? [String] ?? [],
+            schedule: json["schedule"] as? [String: Any]
+        )
+    }
+
+    /// Rewrites the blocked-service ids from the server's current list, not a
+    /// cached one, so a change made in the web admin since the menu was built
+    /// is not overwritten. The schedule is sent back as the server reported it.
+    func updateBlockedServices(_ transform: ([String]) -> [String]) async -> Bool {
+        guard let current = await fetchBlockedServicesConfig() else {
+            Log.warn("AdGuard Home updateBlockedServices could not read current config on \(identifier)")
+            return false
+        }
+        var body: [String: Any] = ["ids": transform(current.ids)]
+        if let schedule = current.schedule {
+            body["schedule"] = schedule
+        }
+        guard let url = URL(string: "\(baseURL)/control/blocked_services/update"),
+              let httpBody = try? JSONSerialization.data(withJSONObject: body) else { return false }
+
+        var req = URLRequest(url: url)
+        req.httpMethod = "PUT"
+        req.timeoutInterval = 5
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue(basicAuthHeader, forHTTPHeaderField: "Authorization")
+        req.httpBody = httpBody
+
+        do {
+            let (data, response) = try await URLSession.shared.data(for: req)
+            guard let http = response as? HTTPURLResponse, 200..<300 ~= http.statusCode else {
+                let detail = String(data: data, encoding: .utf8) ?? ""
+                Log.warn("AdGuard Home updateBlockedServices failed on \(identifier): HTTP \((response as? HTTPURLResponse)?.statusCode ?? -1) \(detail)")
+                return false
+            }
+            return true
+        } catch {
+            Log.warn("AdGuard Home updateBlockedServices failed on \(identifier): \(error)")
+            return false
+        }
+    }
+
+    private func fetchJSONObject(path: String, timeout: TimeInterval) async -> [String: Any]? {
+        guard let url = URL(string: "\(baseURL)\(path)") else { return nil }
+        var req = URLRequest(url: url)
+        req.httpMethod = "GET"
+        req.timeoutInterval = timeout
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.setValue(basicAuthHeader, forHTTPHeaderField: "Authorization")
+
+        do {
+            let (data, response) = try await URLSession.shared.data(for: req)
+            guard let http = response as? HTTPURLResponse, 200..<300 ~= http.statusCode else {
+                Log.debug("AdGuard Home GET \(path) returned HTTP \((response as? HTTPURLResponse)?.statusCode ?? -1) on \(identifier)")
+                return nil
+            }
+            return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        } catch {
+            Log.debug("AdGuard Home GET \(path) failed on \(identifier): \(error)")
+            return nil
+        }
+    }
+
     private func request<T: Decodable>(
         path: String,
         method: String,
