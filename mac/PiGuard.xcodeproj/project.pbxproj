@@ -24,6 +24,7 @@
 		449395E62471AC0700FA0C34 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = 449395E52471AC0700FA0C34 /* MainMenu.xib */; };
 		449395E82471AC9D00FA0C34 /* MainMenuController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 449395E72471AC9D00FA0C34 /* MainMenuController.swift */; };
 		AGV0000002AGV0000002AGV2 /* ActivityGraphView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AGV0000001AGV0000001AGV1 /* ActivityGraphView.swift */; };
+		BSM0000002BSM0000002BSM2 /* BlockedServicesMenuController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BSM0000001BSM0000001BSM1 /* BlockedServicesMenuController.swift */; };
 		DMM0000002DMM0000002DMM2 /* DiagnosisMessageMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = DMM0000001DMM0000001DMM1 /* DiagnosisMessageMonitor.swift */; };
 		SUM0000002SUM0000002SUM2 /* ServerUpdateMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = SUM0000001SUM0000001SUM1 /* ServerUpdateMonitor.swift */; };
 		449395EC2471B1EB00FA0C34 /* PreferencesWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 449395EB2471B1EB00FA0C34 /* PreferencesWindowController.swift */; };
@@ -127,6 +128,7 @@
 		449395E52471AC0700FA0C34 /* MainMenu.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = MainMenu.xib; sourceTree = "<group>"; };
 		449395E72471AC9D00FA0C34 /* MainMenuController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainMenuController.swift; sourceTree = "<group>"; };
 		AGV0000001AGV0000001AGV1 /* ActivityGraphView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityGraphView.swift; sourceTree = "<group>"; };
+		BSM0000001BSM0000001BSM1 /* BlockedServicesMenuController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlockedServicesMenuController.swift; sourceTree = "<group>"; };
 		DMM0000001DMM0000001DMM1 /* DiagnosisMessageMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosisMessageMonitor.swift; sourceTree = "<group>"; };
 		SUM0000001SUM0000001SUM1 /* ServerUpdateMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerUpdateMonitor.swift; sourceTree = "<group>"; };
 		449395EB2471B1EB00FA0C34 /* PreferencesWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesWindowController.swift; sourceTree = "<group>"; };
@@ -300,6 +302,7 @@
 			children = (
 				449395E72471AC9D00FA0C34 /* MainMenuController.swift */,
 				AGV0000001AGV0000001AGV1 /* ActivityGraphView.swift */,
+				BSM0000001BSM0000001BSM1 /* BlockedServicesMenuController.swift */,
 				449395E52471AC0700FA0C34 /* MainMenu.xib */,
 			);
 			path = "Main Menu";
@@ -532,6 +535,7 @@
 				4415D73624747331009E0B31 /* Logging.swift in Sources */,
 				449395E82471AC9D00FA0C34 /* MainMenuController.swift in Sources */,
 				AGV0000002AGV0000002AGV2 /* ActivityGraphView.swift in Sources */,
+				BSM0000002BSM0000002BSM2 /* BlockedServicesMenuController.swift in Sources */,
 				447CCB5C2D87FBA200811F7C /* UpdatePiholeV6Operation.swift in Sources */,
 				44E390C42D8785E1002196DC /* Pihole6API.swift in Sources */,
 				FBAA0011FBAA0011FBAA0011 /* AdGuardHomeAPI.swift in Sources */,
