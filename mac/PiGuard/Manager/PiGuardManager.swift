@@ -106,24 +106,33 @@ class PiGuardManager: NSObject {
     func updateGravityOnNetwork() {
         Log.debug("Manager: Update Gravity requested")
         NotificationCenter.default.post(name: .piGuardGravityBegan, object: nil)
+        let targets = Array(piholes.values)
         Task {
-            defer {
-                DispatchQueue.main.async {
-                    NotificationCenter.default.post(name: .piGuardGravityEnded, object: nil)
-                }
-            }
-            for pihole in piholes.values {
+            var updated: [String] = []
+            var failures: [String] = []
+            for pihole in targets {
                 do {
                     if let api6 = pihole.api6 {
                         try await api6.triggerGravityUpdate()
-                        Log.debug("Manager: Gravity update triggered for \(pihole.identifier)")
+                        Log.debug("Manager: Gravity update finished for \(pihole.identifier)")
+                        updated.append(pihole.displayName)
                     } else if let apiAdguard = pihole.apiAdguard {
                         try await apiAdguard.refreshFilters()
-                        Log.debug("Manager: Filter refresh triggered for \(pihole.identifier)")
+                        Log.debug("Manager: Filter refresh finished for \(pihole.identifier)")
+                        updated.append(pihole.displayName)
                     }
                 } catch {
-                    Log.error("Manager: Failed to trigger filter refresh for \(pihole.identifier): \(error)")
+                    Log.error("Manager: Failed to refresh filters for \(pihole.identifier): \(error)")
+                    failures.append("\(pihole.displayName): \(Pihole6API.describe(error))")
                 }
+            }
+            let result = GravityUpdateResult(updated: updated, failures: failures)
+            await MainActor.run {
+                NotificationCenter.default.post(
+                    name: .piGuardGravityEnded,
+                    object: nil,
+                    userInfo: [GravityUpdateResult.userInfoKey: result]
+                )
             }
         }
     }

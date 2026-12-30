@@ -15,10 +15,21 @@ extension Notification.Name {
     static let piGuardSyncEnded = Notification.Name("PiGuard.Sync.Ended")
     /// Posted on the main thread when a gravity update begins.
     static let piGuardGravityBegan = Notification.Name("PiGuard.Gravity.Began")
-    /// Posted on the main thread when a gravity update ends.
+    /// Posted on the main thread when a gravity update ends, with a
+    /// GravityUpdateResult in userInfo.
     static let piGuardGravityEnded = Notification.Name("PiGuard.Gravity.Ended")
     /// Posted when a widget tap requests the Query Log window.
     static let piGuardOpenQueryLog = Notification.Name("com.foosmith.PiGuard.openQueryLog")
+}
+
+/// Outcome of one "Update Blocklists" run across every server.
+struct GravityUpdateResult {
+    static let userInfoKey = "result"
+
+    /// Display names of the servers that finished.
+    let updated: [String]
+    /// One "server: reason" line per server that didn't.
+    let failures: [String]
 }
 
 enum SyncProgress {

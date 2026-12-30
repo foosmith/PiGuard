@@ -10,6 +10,7 @@
 //  file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 import Cocoa
+import UserNotifications
 
 class MainMenuController: NSObject, NSMenuDelegate, PreferencesDelegate, PiGuardManagerDelegate {
     private let activitySymbolNames = [
@@ -43,6 +44,8 @@ class MainMenuController: NSObject, NSMenuDelegate, PreferencesDelegate, PiGuard
     private let serverUpdatesMenuItem = NSMenuItem()
     private let serverUpdatesMenu = NSMenu()
     private let blockedServicesMenu = BlockedServicesMenuController()
+    private let systemHealthMenu = SystemHealthMenuController()
+    private let maintenanceMenu = MaintenanceMenuController()
 
     // MARK: - Internal Views
 
@@ -195,13 +198,14 @@ class MainMenuController: NSObject, NSMenuDelegate, PreferencesDelegate, PiGuard
         setupDiagnosisMessagesMenuItem()
         setupServerUpdatesMenuItem()
         setupBlockedServicesMenuItem()
+        setupPiholeToolsMenuItems()
 
         NotificationCenter.default.addObserver(self, selector: #selector(handleDiagnosisMessagesUpdated), name: .piGuardDiagnosisMessagesUpdated, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(handleServerUpdatesUpdated), name: .piGuardServerUpdatesUpdated, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(handleSyncBegan), name: .piGuardSyncBegan, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(handleSyncEnded), name: .piGuardSyncEnded, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(handleGravityBegan), name: .piGuardGravityBegan, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(handleGravityEnded), name: .piGuardGravityEnded, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(handleGravityEnded(_:)), name: .piGuardGravityEnded, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(handleOpenQueryLog), name: .piGuardOpenQueryLog, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(handleWindowClosed(_:)), name: NSWindow.willCloseNotification, object: nil)
 
@@ -335,6 +339,7 @@ class MainMenuController: NSObject, NSMenuDelegate, PreferencesDelegate, PiGuard
         guard menu == mainMenu else { return }
         refreshActivityGraph()
         blockedServicesMenu.refresh()
+        systemHealthMenu.refresh()
 
         guard !isFetchingTopItems else { return }
         isFetchingTopItems = true
@@ -614,10 +619,43 @@ class MainMenuController: NSObject, NSMenuDelegate, PreferencesDelegate, PiGuard
         updateMenuButtons()
     }
 
-    @objc private func handleGravityEnded() {
+    @objc private func handleGravityEnded(_ notification: Notification) {
         isGravityUpdateInProgress = false
         updateMenuBarActivityState()
         updateMenuButtons()
+
+        guard let result = notification.userInfo?[GravityUpdateResult.userInfoKey] as? GravityUpdateResult else { return }
+        if !result.failures.isEmpty {
+            // Let the notification's other observers finish before the alert blocks.
+            DispatchQueue.main.async { self.showGravityFailure(result) }
+        } else if !result.updated.isEmpty {
+            notifyGravityFinished(result)
+        }
+    }
+
+    private func showGravityFailure(_ result: GravityUpdateResult) {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Couldn't update all blocklists"
+        var lines = result.failures
+        if !result.updated.isEmpty {
+            lines.append("Updated: \(result.updated.joined(separator: ", "))")
+        }
+        alert.informativeText = lines.joined(separator: "\n\n")
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
+    }
+
+    /// An update can take minutes, so success is a notification, not an alert.
+    private func notifyGravityFinished(_ result: GravityUpdateResult) {
+        let center = UNUserNotificationCenter.current()
+        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+            guard granted else { return }
+            let content = UNMutableNotificationContent()
+            content.title = "Blocklists Updated"
+            content.body = result.updated.joined(separator: ", ")
+            center.add(UNNotificationRequest(identifier: "PiGuard.gravity", content: content, trigger: nil))
+        }
     }
 
     private func updateDisabledDeadlines(from network: PiholeNetworkOverview) {
@@ -1097,6 +1135,15 @@ class MainMenuController: NSObject, NSMenuDelegate, PreferencesDelegate, PiGuard
         mainMenu.insertItem(blockedServicesMenu.menuItem, at: insertIndex)
     }
 
+    // MARK: - Pi-hole Tools
+
+    private func setupPiholeToolsMenuItems() {
+        // Health sits with the other server readings, maintenance with the
+        // manage-servers actions.
+        mainMenu.insertItem(systemHealthMenu.menuItem, at: mainMenu.index(of: diagnosisMessagesMenuItem) + 1)
+        mainMenu.insertItem(maintenanceMenu.menuItem, at: mainMenu.index(of: updateGravityMenuItem) + 1)
+    }
+
     // MARK: - Sync Settings Delegate
 
     private func clearSubmenus() {
@@ -1130,6 +1177,8 @@ class MainMenuController: NSObject, NSMenuDelegate, PreferencesDelegate, PiGuard
         cachedTopBlocked.removeAll()
         cachedTopClients.removeAll()
         blockedServicesMenu.reset()
+        systemHealthMenu.reset()
+        maintenanceMenu.reset()
     }
 
     private func updateMenuButtons() {
@@ -1183,6 +1232,10 @@ class MainMenuController: NSObject, NSMenuDelegate, PreferencesDelegate, PiGuard
         blockedServicesMenu.update(apis: networkOverview.piholes.values
             .filter { $0.online && $0.canBeManaged != false }
             .compactMap(\.apiAdguard))
+
+        let onlinePiholes = networkOverview.piholes.values.filter(\.online)
+        systemHealthMenu.update(apis: onlinePiholes.compactMap(\.api6))
+        maintenanceMenu.update(apis: onlinePiholes.filter { $0.canBeManaged != false }.compactMap(\.api6))
     }
 }
 
