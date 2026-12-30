@@ -209,8 +209,128 @@ class Pihole6API: NSObject {
 
     func triggerGravityUpdate() async throws {
         let sid = try await sessionToken()
-        let req = request(for: try buildURL("/action/gravity", queryItems: nil), method: "POST", apiKey: sid)
-        _ = try await performRaw(req)
+        var req = request(for: try buildURL("/action/gravity", queryItems: nil), method: "POST", apiKey: sid)
+        // Pi-hole streams the output for the whole run and can go quiet while
+        // it downloads a list or builds the database. The timeout restarts
+        // with each chunk. Hanging up early stops the run on FTL before v6.9.
+        req.timeoutInterval = 600
+        let data: Data
+        do {
+            data = try await performRaw(req)
+        } catch APIError.invalidResponse(statusCode: 409, _) {
+            throw ActionError(message: "A blocklist update is already running.")
+        }
+        // The status is sent before the run starts, so a failed run still
+        // answers 200 and says so in the last line.
+        let output = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        if output.hasSuffix("Gravity failed") {
+            Log.warn("Pi-hole v6 gravity failed on \(identifier): \(output.suffix(2000))")
+            throw ActionError(message: "Pi-hole reported that the update failed. Its web admin shows the details under Tools > Update Gravity.")
+        }
+    }
+
+    // MARK: - Maintenance
+
+    /// A failure whose message can be shown to the user as is.
+    struct ActionError: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
+
+    /// User-facing text for an error from this API.
+    static func describe(_ error: Error) -> String {
+        guard let apiError = error as? APIError else { return error.localizedDescription }
+        switch apiError {
+        case .unauthorized:
+            return "The server rejected the saved password."
+        case .forbidden:
+            return "The server refused the request."
+        case .requestTimedOut:
+            return "The server took too long to respond."
+        case let .requestFailed(underlying):
+            return underlying.localizedDescription
+        case let .invalidResponse(statusCode, _):
+            return "The server responded with an error (HTTP \(statusCode))."
+        case .invalidURL, .decodingFailed:
+            return "The server's response couldn't be read."
+        }
+    }
+
+    private func postAction(_ path: String) async throws {
+        let sid = try await sessionToken()
+        _ = try await performRaw(request(for: try buildURL(path, queryItems: nil), method: "POST", apiKey: sid))
+    }
+
+    func restartDNS() async throws {
+        try await postAction("/action/restartdns")
+        // The restart can end our session, so sign in again next time.
+        clearSession()
+    }
+
+    func flushNetworkTable() async throws {
+        do {
+            try await postAction("/action/flush/network")
+        } catch APIError.invalidResponse(statusCode: 404, _) {
+            // The endpoint's name on older FTL versions.
+            try await postAction("/action/flush/arp")
+        }
+    }
+
+    /// GET /teleporter: a ZIP of the server's settings, password hashes included.
+    func exportTeleporter() async throws -> Data {
+        let sid = try await sessionToken()
+        var req = request(for: try buildURL("/teleporter", queryItems: nil), apiKey: sid)
+        req.timeoutInterval = 60
+        let data = try await performRaw(req)
+        guard data.starts(with: [0x50, 0x4B]) else {
+            throw ActionError(message: "The server's response wasn't a backup archive.")
+        }
+        return data
+    }
+
+    // MARK: - System Health
+
+    /// Host readings from GET /padd. Anything the host can't report is nil.
+    struct SystemHealth {
+        let hostModel: String?
+        let cpuPercent: Double?
+        let memoryPercent: Double?
+        let temperature: Double?
+        let temperatureLimit: Double?
+        let temperatureUnit: String
+        /// 1, 5 and 15 minute load averages.
+        let load: [Double]
+        let uptime: TimeInterval?
+
+        var isHot: Bool {
+            guard let temperature, let temperatureLimit, temperatureLimit > 0 else { return false }
+            return temperature >= temperatureLimit
+        }
+    }
+
+    func fetchSystemHealth() async -> SystemHealth? {
+        do {
+            let data = try await getData("/padd")
+            guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+            let system = json["system"] as? [String: Any]
+            let cpu = system?["cpu"] as? [String: Any]
+            let ram = (system?["memory"] as? [String: Any])?["ram"] as? [String: Any]
+            let sensors = json["sensors"] as? [String: Any]
+            return SystemHealth(
+                hostModel: (json["host_model"] as? String).flatMap { $0.isEmpty ? nil : $0 },
+                // Negative when FTL couldn't compute it.
+                cpuPercent: (cpu?["%cpu"] as? Double).flatMap { $0 < 0 ? nil : $0 },
+                memoryPercent: ram?["%used"] as? Double,
+                temperature: sensors?["cpu_temp"] as? Double,
+                temperatureLimit: sensors?["hot_limit"] as? Double,
+                temperatureUnit: sensors?["unit"] as? String ?? "C",
+                load: (cpu?["load"] as? [String: Any])?["raw"] as? [Double] ?? [],
+                uptime: system?["uptime"] as? Double
+            )
+        } catch {
+            Log.debug("Pi-hole v6 fetchSystemHealth failed on \(identifier): \(error)")
+            return nil
+        }
     }
 
     // MARK: - Raw HTTP helpers for sync operations
@@ -704,6 +824,13 @@ class Pihole6API: NSObject {
             return cachedID
         }
         return nil
+    }
+
+    private func clearSession() {
+        sessionLock.lock()
+        defer { sessionLock.unlock() }
+        sessionID = nil
+        sessionExpiry = nil
     }
 
     /// Stores a freshly authenticated session under the lock and returns it.

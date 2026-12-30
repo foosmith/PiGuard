@@ -111,7 +111,9 @@ final class AdGuardHomeAPI {
             path: "/control/filtering/refresh",
             method: "POST",
             responseType: AdGuardHomeFilterRefreshResponse.self,
-            body: AdGuardHomeFilterRefreshRequest(whitelist: false)
+            body: AdGuardHomeFilterRefreshRequest(whitelist: false),
+            // Answers only after every list has been downloaded.
+            timeout: 300
         )
     }
 
@@ -676,7 +678,8 @@ final class AdGuardHomeAPI {
         path: String,
         method: String,
         responseType: T.Type,
-        body: Body? = nil
+        body: Body? = nil,
+        timeout: TimeInterval = 5
     ) async throws -> T {
         guard let url = URL(string: "\(baseURL)\(path)") else {
             throw APIError.invalidURL
@@ -684,7 +687,7 @@ final class AdGuardHomeAPI {
 
         var request = URLRequest(url: url)
         request.httpMethod = method
-        request.timeoutInterval = 5
+        request.timeoutInterval = timeout
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(basicAuthHeader, forHTTPHeaderField: "Authorization")
