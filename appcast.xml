@@ -5,7 +5,29 @@
         <link>https://foosmith.github.io/PiGuard/appcast.xml</link>
         <description>PiGuard Changelog</description>
         <language>en</language>
-                                                <item>
+                                                    <item>
+        <title>PiGuard 3.9.0 (build 725)</title>
+        <pubDate>Wed, 30 Dec 2026 20:56:29 GMT</pubDate>
+        <sparkle:version>725</sparkle:version>
+        <sparkle:shortVersionString>3.9.0</sparkle:shortVersionString>
+        <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+        <enclosure
+            url="https://github.com/foosmith/PiGuard/releases/download/v3.9.0/PiGuard-3.9.0-725-macOS.dmg"
+            length="5648964"
+            type="application/octet-stream"
+            sparkle:edSignature="Yjo1zVs/Zc7WpvMXOa3cHPqxhU1nK7vwUckbrA6exIRf+iZqnbT17sSXCE26/iq3gGmRWA8GQ55fBKXSWyHXBQ==" />
+        <description><![CDATA[<h2>Added</h2>
+<ul>
+<li>AdGuard Home: a Blocked Services menu to block or unblock whole services, such as YouTube, TikTok or Steam. Needs AdGuard Home v0.107.37 or later.</li>
+<li>Pi-hole v6: a System Health menu showing CPU, memory, temperature, load and uptime.</li>
+<li>Pi-hole v6: a Maintenance menu to back up settings, restart DNS and flush the network table. Backups contain password hashes, so keep them somewhere safe. If you use an app password, Pi-hole may need webserver.api.app_sudo turned on to allow backups.</li>
+</ul>
+<h2>Changed</h2>
+<ul>
+<li>Update Blocklists now waits for the update to finish and tells you whether it worked. Previously it stopped waiting after 5 seconds and didn't report errors.</li>
+</ul>]]></description>
+    </item>
+    <item>
         <title>PiGuard 3.8.2 (build 724)</title>
         <pubDate>Wed, 25 Nov 2026 14:30:10 GMT</pubDate>
         <sparkle:version>724</sparkle:version>
